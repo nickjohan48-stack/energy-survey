@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Energy Saving Campaign — Single Page Version (Fixed)</title>
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-storage-compat.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    :root{--green-600:#16a34a;--green-500:#22c55e}
+    body{background:#f3fdf6;font-family:Inter,system-ui,Arial}
+    .card{background:white;border-radius:12px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,0.05)}
+    .btn-primary{background:linear-gradient(90deg,var(--green-600),var(--green-500));color:white;padding:0.55rem 0.9rem;border-radius:10px;border:none}
+    .muted{color:#6b7280}
+    .section{margin-bottom:40px}
+  </style>
+</head>
+<body class="p-6">
+
+<div class="max-w-5xl mx-auto space-y-10">
+
+  <!-- HOME / HERO SECTION -->
+  <section id="home" class="section card p-0 overflow-hidden" style="background:#f4fafb;">
+    <div class="grid grid-cols-1 md:grid-cols-2">
+
+      <!-- LEFT TEXT AREA -->
+      <div class="p-10 flex flex-col justify-center">
+        <h1 class="text-4xl font-extrabold text-yellow-600 leading-tight">Renewable<br>Energy</h1>
+        <p class="mt-1 text-gray-600 font-medium">ONLINE CAMPAIGN</p>
+        <p class="text-sm text-gray-500 mt-1">Energy Awareness Program</p>
+
+        <p class="mt-4 text-gray-700">Participate in our energy‑saving survey and instantly know how
+          much electricity and money you can save by switching to LED.</p>
+
+        <button id="startBtn" class="btn-primary mt-6 w-32 text-center shadow-md">Start</button>
+      </div>
+
+      <!-- RIGHT ILLUSTRATION AREA -->
+      <div class="relative bg-gradient-to-br from-blue-100 to-green-100 flex items-center justify-center p-6">
+        <div class="w-full max-w-sm">
+          <!-- Embedded illustration (base64) -->
+          <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAA+gAAAHzCAIAAAA8T6DCAAEAAElEQVR4nOz96ZN...5Z1yzRqqUlRFEmRxSKryNo3ALVgXxO5Z0bG9rZ7r7ufMx/ue5GREfEyM4DMRAJ4" alt="Energy Illustration" class="w-full drop-shadow-lg rounded-lg" />
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- SURVEY -->
+  <section id="survey" class="section card">
+    <h2 class="text-2xl font-semibold">Multi-lamp Survey</h2>
+    <div id="lampList" class="mt-4 space-y-3"></div>
+    <div class="mt-4 flex gap-2">
+      <button id="addLamp" class="px-3 py-2 rounded border">+ Add Lamp</button>
+      <button id="submitAll" class="btn-primary">Submit</button>
+    </div>
+    <div id="status" class="mt-3 muted"></div>
+  </section>
+
+  <!-- REPORT -->
+  <section id="report" class="section card" style="display:none">
+    <h2 class="text-2xl font-semibold">Your Energy Report</h2>
+    <div id="repContent" class="mt-3 muted">Fill the survey to see your report.</div>
+    <div id="repChart" class="mt-4"></div>
+    <div class="mt-4 flex gap-2">
+      <button id="downloadPdf" class="btn-primary">Download PDF</button>
+      <button id="shareWhatsapp" class="px-3 py-2 rounded border text-green-700">Share on WhatsApp</button>
+    </div>
+  </section>
+
+  <!-- ADMIN -->
+  <section id="admin" class="section card">
+    <h2 class="text-2xl font-semibold">Admin Dashboard</h2>
+    <div class="mt-3">
+      <input id="admPass" type="password" placeholder="Admin password" class="border p-2 rounded" />
+      <button id="admOpen" class="px-3 py-2 rounded btn-primary ml-2">Open</button>
+    </div>
+    <div id="admArea" class="mt-4" style="display:none">
+      <button id="refresh" class="px-3 py-1 rounded border">Refresh</button>
+      <button id="exportCsv" class="px-3 py-1 rounded btn-primary">Export CSV</button>
+      <div id="admContent" class="mt-3"></div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+// Wrap initialization in DOMContentLoaded to ensure elements exist before we query them
+window.addEventListener('DOMContentLoaded', function(){
+  // smooth scroll
+  function scrollToSurvey(){ document.getElementById('survey').scrollIntoView({behavior:'smooth'}) }
+  const startBtn = document.getElementById('startBtn');
+  if (startBtn) startBtn.addEventListener('click', scrollToSurvey);
+
+  // firebase config placeholder (replace with your real config)
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyAsxyrVGa7go9QXl8YD3kXgoJjXAppnDXg",
+  authDomain: "energy-survey-19f20.firebaseapp.com",
+  databaseURL: "https://energy-survey-19f20-default-rtdb.firebaseio.com",
+  projectId: "energy-survey-19f20",
+  storageBucket: "energy-survey-19f20.firebasestorage.app",
+  messagingSenderId: "905795933934",
+  appId: "1:905795933934:web:2b50cd2a05a6efc20a05ff",
+  measurementId: "G-HVTCN8ES3R"
+};
+
+  // Initialize Firebase safely
+  try {
+    if (window.firebase && !firebase.apps.length) {
+      firebase.initializeApp(window.__FIREBASE_CONFIG);
+    }
+  } catch (e) {
+    console.warn('Firebase init error (continuing in offline/mock mode)', e);
+  }
+
+  const APP = window.__energyApp || {};
+  APP.db = (window.firebase && firebase.firestore) ? firebase.firestore() : null;
+  APP.storage = (window.firebase && firebase.storage) ? firebase.storage() : null;
+  window.__energyApp = APP;
+
+  // Elements
+  const lampList = document.getElementById('lampList');
+  const statusEl = document.getElementById('status');
+  const addLampBtn = document.getElementById('addLamp');
+  const submitBtn = document.getElementById('submitAll');
+  const reportSection = document.getElementById('report');
+  const repContent = document.getElementById('repContent');
+  const repChart = document.getElementById('repChart');
+  const shareWhatsappBtn = document.getElementById('shareWhatsapp');
+  const downloadPdfBtn = document.getElementById('downloadPdf');
+
+  // App state
+  let lamps = [];
+
+  function createCard(i, data){
+    const div = document.createElement('div');
+    div.className = 'border rounded p-3';
+    div.dataset.idx = i;
+    div.innerHTML = `
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <select class="lampType border p-2 rounded">
+          <option value="LED">LED</option><option value="CFL">CFL</option><option value="Halogen">Halogen</option><option value="Incandescent">Incandescent</option><option value="Tube light">Tube light</option>
+        </select>
+        <input type="number" class="count border p-2 rounded" placeholder="No. of bulbs" min="1">
+        <input type="number" class="watt border p-2 rounded" placeholder="Watt per bulb" min="1">
+      </div>
+      <div class="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <input type="number" class="hours border p-2 rounded" placeholder="Hours/day" step="0.1">
+        <input type="text" class="mobile border p-2 rounded" placeholder="Mobile (optional)">
+        <input type="file" class="photo border p-2 rounded" accept="image/*">
+      </div>
+      <div class="mt-2 text-sm flex justify-between">
+        <span class="text-gray-500">Entry #${i+1}</span>
+        <button class="text-red-600 removeBtn">Remove</button>
+      </div>`;
+
+    // populate
+    if (data){
+      const t = div.querySelector('.lampType'); if (t && data.bulbType) t.value = data.bulbType;
+      const c = div.querySelector('.count'); if (c && data.count) c.value = data.count;
+      const w = div.querySelector('.watt'); if (w && data.watt) w.value = data.watt;
+      const h = div.querySelector('.hours'); if (h && data.hoursPerDay) h.value = data.hoursPerDay;
+      const m = div.querySelector('.mobile'); if (m && data.mobile) m.value = data.mobile;
+    }
+
+    const removeBtn = div.querySelector('.removeBtn');
+    if (removeBtn) removeBtn.addEventListener('click', function(){
+      lamps.splice(i,1); render();
+    });
+
+    return div;
+  }
+
+  function render(){
+    if (!lampList) return;
+    lampList.innerHTML = '';
+    lamps.forEach((l,i)=> lampList.appendChild(createCard(i,l)));
+    updateStatusSummary();
+  }
+
+  function updateStatusSummary(){
+    if (!statusEl) return;
+    const nodes = lampList ? lampList.querySelectorAll('[data-idx]') : [];
+    let total = 0;
+    nodes.forEach(node=>{
+      const count = Number(node.querySelector('.count')?.value) || 0;
+      const watt = Number(node.querySelector('.watt')?.value) || 0;
+      const hours = Number(node.querySelector('.hours')?.value) || 0;
+      total += (count * watt * hours)/1000;
+    });
+    statusEl.textContent = total ? `Current total: ${total.toFixed(3)} kWh/day` : 'No entries yet';
+  }
+
+  // Safe handlers (check existence before assigning)
+  if (addLampBtn) addLampBtn.addEventListener('click', function(){ lamps.push({}); render(); });
+  if (submitBtn) submitBtn.addEventListener('click', async function(){
+    if (!lampList) return alert('No lamp list on page');
+    const nodes = lampList.querySelectorAll('[data-idx]');
+    if (!nodes.length) return alert('Add at least one lamp');
+
+    const submissionId = 's_' + Date.now();
+    let totalCurrent = 0, totalLed = 0;
+
+    for (let node of nodes){
+      const bulbType = node.querySelector('.lampType')?.value || '';
+      const count = Number(node.querySelector('.count')?.value) || 0;
+      const watt = Number(node.querySelector('.watt')?.value) || 0;
+      const hours = Number(node.querySelector('.hours')?.value) || 0;
+      const mobile = node.querySelector('.mobile')?.value || '';
+      const photoInput = node.querySelector('.photo');
+
+      if (!count || !watt || !hours){ alert('Please fill required fields for all entries'); return; }
+
+      let photoURL = '';
+      if (photoInput && photoInput.files && photoInput.files[0] && APP.storage){
+        try{
+          const file = photoInput.files[0];
+          const path = 'photos/' + Date.now() + '_' + file.name;
+          const snap = await APP.storage.ref().child(path).put(file);
+          photoURL = await snap.ref.getDownloadURL();
+        }catch(err){ console.warn('Photo upload failed', err); }
+      }
+
+      const kwh = (count * watt * hours) / 1000;
+      totalCurrent += kwh; totalLed += (count * 12 * hours) / 1000;
+
+      const doc = { bulbType, count, watt, hoursPerDay: hours, mobile, photoURL, submissionId, createdAt: new Date().toISOString(), kwhPerDay: kwh };
+      try{
+        if (APP.db) await APP.db.collection('responses').add(doc);
+        else console.log('DB not configured — entry:', doc);
+      }catch(err){ console.error('Failed to save entry', err); }
+    }
+
+    // show report
+    showReport(submissionId, totalCurrent, totalLed);
+    // scroll to report
+    document.getElementById('report')?.scrollIntoView({behavior:'smooth'});
+  });
+
+  // report rendering and actions
+  function showReport(submissionId, totalCurrent, totalLed){
+    if (!repContent) return;
+    const dailySave = Math.max(0, totalCurrent - totalLed);
+    const monthlySave = dailySave * 30;
+    const monthlyMoney = monthlySave * 10;
+    const co2 = (monthlySave * 0.82).toFixed(2);
+
+    repContent.innerHTML = `\n      <div><strong>Total current:</strong> ${totalCurrent.toFixed(3)} kWh/day</div>\n      <div><strong>LED:</strong> ${totalLed.toFixed(3)} kWh/day</div>\n      <div><strong>Savings:</strong> ${monthlySave.toFixed(3)} kWh/month (₹${monthlyMoney.toFixed(2)})</div>\n      <div><strong>CO₂ saved/month:</strong> ${co2} kg</div>`;
+
+    if (reportSection) reportSection.style.display = 'block';
+
+    if (repChart) {
+      repChart.innerHTML = '';
+      const canvas = document.createElement('canvas');
+      repChart.appendChild(canvas);
+      new Chart(canvas.getContext('2d'), { type:'bar', data:{ labels:['Current','LED','Saved'], datasets:[{ label:'kWh/day', data:[totalCurrent, totalLed, dailySave] }] }, options:{responsive:true} });
+    }
+
+    if (shareWhatsappBtn) shareWhatsappBtn.onclick = function(){
+      const text = `I can save ${monthlyMoney.toFixed(2)} rupees/month by switching to LEDs!`;
+      window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+    };
+
+    if (downloadPdfBtn) downloadPdfBtn.onclick = function(){
+      try{
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF();
+        pdf.text('Energy Report', 14, 20);
+        pdf.text(`Total current: ${totalCurrent.toFixed(3)} kWh/day`, 14, 30);
+        pdf.text(`Monthly saved: ${monthlySave.toFixed(3)} kWh (~₹${monthlyMoney.toFixed(2)})`, 14, 38);
+        pdf.save('energy-report.pdf');
+      }catch(e){ console.error('PDF generation failed', e); alert('PDF generation failed'); }
+    };
+
+  }
+
+  // ADMIN
+  const admOpenBtn = document.getElementById('admOpen');
+  const admPassInput = document.getElementById('admPass');
+  if (admOpenBtn) admOpenBtn.addEventListener('click', function(){
+    if (!admPassInput) return; if (admPassInput.value !== 'admin123') return alert('Wrong password');
+    document.getElementById('admArea').style.display = 'block'; loadAdmin();
+  });
+
+  async function loadAdmin(){
+    const area = document.getElementById('admContent'); if (!area) return;
+    area.innerHTML = 'Loading...';
+    if (!APP.db) return area.innerHTML = '<div class="text-gray-600">Firebase not configured.</div>';
+    try{
+      const snap = await APP.db.collection('responses').orderBy('createdAt','desc').get();
+      let html = '<table class="text-sm w-full"><tr><th>Time</th><th>Mobile</th><th>Bulb</th><th>kWh/day</th></tr>';
+      snap.forEach(d=>{ const r = d.data(); html += `<tr><td>${r.createdAt}</td><td>${r.mobile||''}</td><td>${r.bulbType}</td><td>${(r.kwhPerDay||0).toFixed(3)}</td></tr>`});
+      html += '</table>'; area.innerHTML = html;
+    }catch(err){ console.error(err); area.innerHTML = 'Failed to load responses.' }
+  }
+
+  // initialize with one card if none
+  if (!lamps.length) { lamps.push({}); render(); }
+
+  // update summary periodically in case user edits inputs
+  setInterval(updateStatusSummary, 800);
+
+}); // DOMContentLoaded
+</script>
+
+</body>
+</html>
